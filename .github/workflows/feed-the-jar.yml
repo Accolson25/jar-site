@@ -1,0 +1,37 @@
+# Runs fetch-youtube.mjs every 15 minutes and commits data.json,
+# which GitHub Pages then serves to the site.
+name: Feed the jar
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:          # "Run workflow" button for testing
+  push:
+    paths: ['blocked.txt']    # editing the blocked list takes effect right away
+
+permissions:
+  contents: write
+
+concurrency:
+  group: feed-the-jar
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    env:
+      YT_API_KEY: ${{ secrets.YT_API_KEY }}
+      YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
+    # until the secrets are added, skip quietly (the site just stays in demo mode)
+    if: ${{ vars.JAR_ENABLED == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: node fetch-youtube.mjs
+      - name: Save data.json
+        run: |
+          git config user.name "gorpus-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git diff --cached --quiet || (git commit -m "Feed the jar" && git push)

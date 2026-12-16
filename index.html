@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en" data-boil="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feed Gorpus: The Jar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&family=Permanent+Marker&family=Shantell+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --rock:#161510; --chalk:#e9e3cd; --chalk-dim:#a9a38d; --paper:#ece5cf; --ink:#25231b;
+  --moss:#8fae4f; --glow:#b9e05a; --eye:#e3ee6a; --angry:#ff5533; --torch:#ff9a3c; --red-ink:#7d2a14;
+  --wonky:255px 15px 225px 15px/15px 225px 15px 255px; /* hand-drawn box corners */
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--rock);color:var(--chalk);font-family:'Shantell Sans',system-ui,sans-serif;overflow-x:hidden}
+
+/* ---------- the cave itself ---------- */
+#rock{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.55;pointer-events:none}
+#shade{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 55%, transparent 0, rgba(0,0,0,.35) 60%, rgba(0,0,0,.85) 100%),
+    radial-gradient(circle at 4% 96%, rgba(95,120,45,.28) 0, transparent 22%),
+    radial-gradient(circle at 97% 90%, rgba(95,120,45,.2) 0, transparent 18%)}
+#torch{position:fixed;inset:0;z-index:0;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(circle at 8% 30%, rgba(255,150,60,.22) 0, rgba(255,120,40,.08) 25%, transparent 50%);
+  animation:flicker 3.2s steps(1) infinite}
+@keyframes flicker{0%{opacity:1}11%{opacity:.82}17%{opacity:.95}33%{opacity:.78}41%{opacity:1}58%{opacity:.86}64%{opacity:.97}79%{opacity:.8}88%{opacity:.93}}
+#grain{position:fixed;inset:0;width:100%;height:100%;z-index:50;pointer-events:none;opacity:.09;mix-blend-mode:overlay}
+#ceiling{position:fixed;top:0;left:0;width:100%;height:90px;z-index:40;pointer-events:none}
+.drip{position:fixed;top:82px;width:5px;height:8px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:rgba(190,210,200,.7);z-index:39;pointer-events:none;animation:drip 5s ease-in infinite;opacity:0}
+@keyframes drip{0%,60%{opacity:0;transform:translateY(0) scaleY(.4)}66%{opacity:.8;transform:translateY(0) scaleY(1)}100%{opacity:.6;transform:translateY(100vh)}}
+
+/* line boil: outlines wiggle like hand-drawn animation */
+[data-boil="0"] .boil{filter:url(#boil0)}
+[data-boil="1"] .boil{filter:url(#boil1)}
+[data-boil="2"] .boil{filter:url(#boil2)}
+
+#stage{min-height:100vh;display:grid;grid-template-columns:1fr minmax(320px,400px) 1fr;gap:28px;padding:70px 28px 28px;position:relative;z-index:2}
+#stage.shake{animation:shake .45s linear}
+@keyframes shake{0%,100%{transform:none}15%{transform:translate(-7px,3px) rotate(-.4deg)}30%{transform:translate(6px,-4px) rotate(.4deg)}45%{transform:translate(-5px,2px)}60%{transform:translate(4px,-2px)}80%{transform:translate(-2px,1px)}}
+
+h1{font-family:'Cabin Sketch',cursive;font-weight:700;margin:0;font-size:64px;line-height:.88;color:var(--chalk);transform:rotate(-3deg);transform-origin:left;
+  text-shadow:2px 2px 0 rgba(0,0,0,.6)}
+h1 span{display:inline-block}
+h1 span:nth-child(2){transform:rotate(2deg) translateX(14px)}
+.sub{color:var(--chalk-dim);font-size:17px;margin-top:14px;max-width:330px}
+
+/* ---------- eyes ---------- */
+#eyes{display:flex;gap:42px;z-index:2;pointer-events:none;margin:0 0 26px}
+.eye{width:56px;height:28px;border-radius:50% 45% 55% 50%/60% 50% 50% 40%;background:radial-gradient(circle at 50% 50%, #fff9d8 0%, var(--eye) 32%, #7a8c1c 72%, transparent 76%);
+  box-shadow:0 0 34px 10px rgba(220,235,100,.28);position:relative;transition:transform .3s;animation:blink 6s infinite}
+.eye.small{width:38px;height:23px;margin-top:5px;transform:rotate(6deg)}
+.pupil{position:absolute;left:50%;top:50%;width:7px;height:20px;margin:-10px 0 0 -3.5px;border-radius:50%;background:#0d0c08;transition:transform .15s}
+#eyes.hungry .eye{transform:scale(1.25)}
+#eyes.angry .eye{background:radial-gradient(circle at 50% 50%, #fff0e0 0%, var(--angry) 35%, #7a1a0a 72%, transparent 76%);box-shadow:0 0 44px 14px rgba(255,80,40,.4);animation:none;transform:scaleY(.55) scale(1.2)}
+@keyframes blink{0%,46%,50%,100%{transform:scaleY(1)}48%{transform:scaleY(.05)}}
+
+/* ---------- center ---------- */
+#center{display:flex;flex-direction:column;align-items:center;z-index:3}
+#mood{font-family:'Cabin Sketch',cursive;font-weight:700;font-size:30px;text-align:center;min-height:38px;margin-bottom:4px;color:var(--chalk);text-shadow:2px 2px 0 rgba(0,0,0,.7)}
+#mood.angry{color:var(--angry);animation:shake .4s linear infinite}
+
+/* ---------- the jar ---------- */
+#jarWrap{position:relative;width:340px}
+#jarWrap.rattle{animation:rattle .5s linear}
+@keyframes rattle{0%,100%{transform:none}20%{transform:rotate(-2.5deg) translateX(-4px)}40%{transform:rotate(2deg) translateX(4px)}60%{transform:rotate(-1.5deg)}80%{transform:rotate(1deg)}}
+#jar{position:relative;width:340px;height:470px}
+#jar svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#jarBack{z-index:0}#jarFront{z-index:5}
+#contents{position:absolute;left:24px;right:24px;top:66px;bottom:16px;z-index:2}
+#label{position:absolute;z-index:6;left:50%;top:96px;transform:translateX(-50%) rotate(-3deg);width:200px;padding:7px 12px 6px;text-align:center;pointer-events:none;
+  background:rgba(222,210,168,.93);color:var(--ink);font-family:'Permanent Marker',cursive;
+  clip-path:polygon(1% 8%,4% 0,9% 6%,15% 1%,100% 4%,97% 30%,100% 55%,98% 100%,60% 96%,8% 100%,3% 92%,0 70%,3% 50%,0 28%);
+  box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#label s{display:block;font-size:13px;color:#6b6450;text-decoration-thickness:3px;text-decoration-color:#25231b;line-height:1}
+#label .t{font-size:22px;line-height:1.1}
+#label .c{font-family:'Shantell Sans';font-size:12px;line-height:1.2;color:#4a4536}
+#overflow{position:absolute;top:172px;left:0;right:0;text-align:center;font-size:15px;color:var(--glow);z-index:6;pointer-events:none;text-shadow:1px 1px 0 #000}
+
+/* ---------- food ---------- */
+.food{position:absolute;left:0;top:0;will-change:transform;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.food:active{cursor:grabbing}
+/* comments: torn bits of notebook paper */
+.slip{width:118px;padding:4px 6px 6px 13px;color:var(--ink);font-size:12.5px;line-height:15px;
+  background:linear-gradient(90deg, transparent 8px, rgba(200,80,80,.5) 8px 9px, transparent 9px),
+             repeating-linear-gradient(var(--paper) 0 14px, rgba(110,140,190,.45) 14px 15px);
+  background-color:var(--paper);
+  clip-path:polygon(0 4%,7% 0,18% 3%,31% 0,46% 4%,58% 1%,72% 4%,86% 0,100% 3%,98% 40%,100% 72%,97% 100%,82% 96%,66% 100%,48% 96%,30% 100%,14% 96%,0 100%,2% 60%)}
+.slip b{display:block;font-size:12px;color:var(--red-ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* subs: glowing cave mushrooms */
+.shroom{width:38px;height:40px}
+.shroom .cap{position:absolute;left:0;top:1px;width:38px;height:22px;border:2px solid #1d1b12;border-radius:50% 50% 22% 22%/95% 95% 25% 25%;
+  background:radial-gradient(circle at 30% 40%, #f4f0c8 0 3px, transparent 4px),radial-gradient(circle at 62% 30%, #f4f0c8 0 2.5px, transparent 3.5px),radial-gradient(circle at 78% 62%, #f4f0c8 0 2px, transparent 3px),#9bd14a;
+  box-shadow:0 0 14px 2px rgba(170,230,80,.55)}
+.shroom .stem{position:absolute;left:12px;top:20px;width:14px;height:19px;border:2px solid #1d1b12;border-top:none;border-radius:30% 30% 40% 40%;background:#e6dcc0}
+/* likes: red cave berries */
+.berry{width:22px;height:22px;border-radius:48% 52% 50% 50%;border:2px solid #1d1b12;background:radial-gradient(circle at 34% 30%, #ffb3a0 0 16%, #c8322a 46%, #7a1410)}
+.berry::after{content:'';position:absolute;left:8px;top:-6px;width:6px;height:7px;background:#5d7f2a;border:1.5px solid #1d1b12;border-radius:0 80% 0 80%}
+.food.mine{outline:3px dashed #ffd36a;outline-offset:3px}
+
+/* ---------- under the jar ---------- */
+#hungerWrap{margin-top:16px;display:flex;align-items:center;gap:12px;width:300px;font-family:'Cabin Sketch';font-weight:700;font-size:20px;color:var(--chalk)}
+#hungerBar{flex:1;height:18px;border:2.5px solid var(--chalk);border-radius:var(--wonky);padding:2px;opacity:.9}
+#hungerFill{height:100%;width:0;border-radius:var(--wonky);color:var(--moss);transition:width 1s;
+  background:repeating-linear-gradient(-55deg, currentColor 0 3px, transparent 3px 6px)}
+#timer{margin-top:10px;font-size:17px;color:var(--chalk-dim);text-align:center;max-width:340px;line-height:1.3}
+#timer b{color:var(--chalk);font-weight:700}
+#cta{margin-top:12px;font-size:16px;text-align:center;max-width:320px;color:var(--chalk-dim)}
+#cta a{color:var(--glow)}
+
+/* ---------- side stuff ---------- */
+#left,#right{display:flex;flex-direction:column;gap:26px;z-index:3}
+/* a scrap of paper nailed to the wall */
+.pinned{position:relative;filter:drop-shadow(3px 6px 6px rgba(0,0,0,.6));transform:rotate(-1.4deg)}
+.pinned .nail{position:absolute;left:50%;top:6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;z-index:2;
+  background:radial-gradient(circle at 35% 35%, #b9a58a, #5b4a36 60%, #2b231a);box-shadow:1px 2px 2px rgba(0,0,0,.6)}
+.scrap{background:var(--paper);color:var(--ink);padding:22px 18px 18px;
+  background-image:repeating-linear-gradient(transparent 0 25px, rgba(110,140,190,.35) 25px 26px);
+  clip-path:polygon(0 2%,6% 0,20% 2%,34% 0,52% 2%,68% 0,84% 2%,100% 0,99% 30%,100% 62%,98% 100%,80% 98%,62% 100%,44% 97%,26% 100%,10% 97%,0 100%,1% 70%,0 36%)}
+.scrap h2,.chalk h2{font-family:'Cabin Sketch',cursive;font-weight:700;font-size:26px;margin:0 0 6px}
+.scrap .log .who{color:var(--red-ink);font-weight:700}
+.scrap .log .q{color:#3e3a2c}
+.scrap .log .when{color:#8a8169}
+.scrap .log li{border-bottom:none}
+/* chalk scratched straight onto the rock */
+.chalk{color:var(--chalk)}
+.chalk .log .who{color:#f0a37a}
+.chalk .log .q{color:var(--chalk-dim)}
+.chalk .log .when{color:#7f7a68}
+.chalk .log li{border-bottom:1.5px dashed rgba(233,227,205,.18)}
+.log{list-style:none;margin:0;padding:0;max-height:50vh;overflow:auto;font-size:15px;line-height:1.35;scrollbar-width:thin;scrollbar-color:rgba(120,110,90,.5) transparent}
+.log li{padding:6px 0;animation:in .4s ease-out}
+.log li:last-child{border-bottom:none}
+.log .when{font-size:12px;margin-left:5px}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+#search{width:100%;padding:6px 2px;border:none;border-bottom:2px dashed rgba(233,227,205,.5);background:transparent;color:var(--chalk);font:inherit;font-size:16px;outline:none}
+#search::placeholder{color:#7f7a68}
+.stats{display:flex;justify-content:space-around;text-align:center}
+.stats b{display:block;font-family:'Cabin Sketch';font-weight:700;font-size:34px;color:var(--chalk);line-height:1}
+.stats span{font-size:13px;color:var(--chalk-dim)}
+
+/* ---------- the hand ---------- */
+#hand{position:fixed;width:220px;left:0;top:0;z-index:20;pointer-events:none;transform:translateY(-120%);transition:transform 1s cubic-bezier(.5,0,.3,1)}
+#hand svg{display:block;width:220px;height:auto}
+#handShadow{filter:drop-shadow(0 10px 18px rgba(0,0,0,.7))}
+#fingers{transform-box:fill-box;transform-origin:50% 0;transition:transform .35s}
+#hand.closed #fingers{transform:scaleY(.72) scaleX(.9)}
+#fist{position:absolute;left:50%;bottom:34px;width:0;height:0}
+#fist .food{transition:left .35s, top .35s, transform .35s}
+.crumb{position:fixed;z-index:19;width:7px;height:6px;border-radius:30% 60% 40% 50%;background:var(--paper);pointer-events:none;animation:fall 1.3s ease-in forwards}
+@keyframes fall{to{transform:translate(var(--dx),70vh) rotate(260deg);opacity:0}}
+#chomp{position:fixed;left:50%;top:110px;transform:translateX(-50%);font-family:'Cabin Sketch';font-weight:700;font-size:78px;color:var(--chalk);z-index:21;pointer-events:none;
+  text-shadow:3px 4px 0 #000;opacity:0}
+#chomp.go{animation:chompPop .35s ease-out}
+@keyframes chompPop{0%{opacity:0;transform:translateX(-50%) scale(.4)}40%{opacity:1;transform:translateX(-50%) scale(1.15) rotate(-5deg)}100%{opacity:0;transform:translateX(-50%) scale(1)}}
+
+/* ---------- the note you get from tapping something in the jar ---------- */
+#pop{position:fixed;z-index:35;width:240px;filter:drop-shadow(3px 6px 6px rgba(0,0,0,.6));pointer-events:none}
+#pop > div{background:var(--paper);color:var(--ink);padding:12px 14px 10px;font-size:15px;line-height:1.35;
+  clip-path:polygon(0 3%,8% 0,22% 3%,40% 0,60% 3%,78% 0,100% 2%,98% 50%,100% 97%,80% 100%,58% 97%,36% 100%,16% 97%,0 100%,2% 50%)}
+#pop b{display:block;color:var(--red-ink);font-size:15px}
+#pop p{margin:4px 0 6px;overflow-wrap:anywhere}
+#pop small{color:#8a8169;font-size:12px}
+#pop.show{animation:popIn .18s ease-out}
+@keyframes popIn{from{opacity:0;transform:scale(.85) rotate(-3deg)}}
+
+/* ---------- buttons are bits of tape ---------- */
+#demo{position:fixed;left:16px;bottom:16px;z-index:30;max-width:330px}
+#demo .tag{font-family:'Cabin Sketch';font-weight:700;color:var(--glow);font-size:16px;margin-bottom:2px}
+.tape{font-family:'Permanent Marker',cursive;font-size:14px;padding:6px 14px;margin:4px 3px;border:none;cursor:pointer;color:var(--ink);background:rgba(222,210,168,.92);
+  clip-path:polygon(0 10%,5% 0,95% 6%,100% 0,98% 50%,100% 92%,94% 100%,6% 94%,0 100%,2% 50%);transform:rotate(-1.5deg)}
+.tape:nth-child(odd){transform:rotate(1.2deg)}
+.tape:hover{background:#efe3b8}
+#soundBtn{position:fixed;right:16px;bottom:16px;z-index:30}
+
+@media (max-width:1050px){
+  #stage{grid-template-columns:1fr;justify-items:center;padding-top:90px}
+  #left,#right{width:min(400px,100%)}
+  #left{order:0}#center{order:1}#right{order:2}
+  #demo{position:static;margin-bottom:60px}
+}
+</style>
+</head>
+<body>
+<!-- cave: rock texture, shading, torchlight, grain, stalactites -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="boil0"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
+  <filter id="boil1"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
+  <filter id="boil2"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="13"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
+  <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>
+  <filter id="smudge"><feGaussianBlur stdDeviation="6"/></filter>
+</svg>
+<svg id="rock" aria-hidden="true"><filter id="rockTex" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".006 .011" numOctaves="5" seed="3"/><feDiffuseLighting lighting-color="#6b6450" surfaceScale="7"><feDistantLight azimuth="235" elevation="40"/></feDiffuseLighting></filter><rect width="100%" height="100%" filter="url(#rockTex)"/></svg>
+<div id="shade"></div>
+<div id="torch"></div>
+<svg id="grain" aria-hidden="true"><filter id="grainF"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#grainF)"/></svg>
+<svg id="ceiling" viewBox="0 0 1000 90" preserveAspectRatio="none" aria-hidden="true">
+  <path filter="url(#rough)" fill="#0b0a07" d="M0 0 H1000 V18 L985 26 L972 58 L962 24 L940 30 L930 80 L918 28 L890 22 L878 46 L866 20 L830 26 L818 64 L806 24 L770 18 L760 38 L748 20 L700 24 L690 72 L676 26 L640 18 L628 42 L616 20 L580 26 L566 90 L552 28 L520 20 L508 50 L496 22 L450 26 L440 66 L428 24 L390 18 L378 44 L366 22 L330 28 L318 84 L304 26 L270 20 L258 48 L246 22 L200 26 L190 70 L176 24 L140 18 L128 40 L116 22 L80 28 L68 76 L54 24 L30 20 L20 44 L10 20 L0 24 Z"/>
+</svg>
+<div class="drip" style="left:31.8%"></div>
+<div class="drip" style="left:56.6%;animation-delay:2.1s;animation-duration:6.5s"></div>
+<div class="drip" style="left:93%;animation-delay:3.7s;animation-duration:7.5s"></div>
+
+<div id="stage">
+
+  <section id="left">
+    <div>
+      <h1 class="boil"><span>Feed</span><br><span>Gorpus</span></h1>
+      <div class="sub">Likes, comments and subs go in the jar. Gorpus eats them. Please keep him fed. We are begging you.</div>
+    </div>
+    <div class="pinned">
+      <div class="nail"></div>
+      <div class="scrap">
+        <h2>Just dropped in</h2>
+        <ul class="log" id="arrivals"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="center">
+    <div id="eyes"><div class="eye"><div class="pupil"></div></div><div class="eye small"><div class="pupil"></div></div></div>
+    <div id="mood">Gorpus is watching the jar</div>
+    <div id="jarWrap">
+      <div id="jar">
+        <svg id="jarBack" viewBox="0 0 340 470" aria-hidden="true">
+          <path d="M66 62 C30 72 18 96 18 130 L16 400 C16 440 40 458 90 460 L250 461 C300 459 324 440 323 402 L322 128 C322 96 310 72 276 62 Z" fill="rgba(170,190,175,.07)"/>
+          <g filter="url(#smudge)" fill="rgba(140,120,80,.16)"><ellipse cx="250" cy="300" rx="30" ry="18"/><ellipse cx="90" cy="420" rx="40" ry="14"/><ellipse cx="200" cy="140" rx="22" ry="12"/></g>
+        </svg>
+        <div id="contents"></div>
+        <svg id="jarFront" viewBox="0 0 340 470" aria-hidden="true">
+          <g class="boil" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <!-- rim -->
+            <path d="M58 31 C59 13 281 11 285 30 C287 47 61 51 58 31 Z" stroke="#ddd8c2" stroke-width="4" opacity=".85"/>
+            <path d="M70 31 C80 24 262 22 273 30" stroke="#ddd8c2" stroke-width="2" opacity=".4"/>
+            <!-- neck, shoulders, body -->
+            <path d="M64 40 L66 62 C30 72 18 96 18 130 L16 400 C16 440 40 458 90 460 L250 461 C300 459 324 440 323 402 L322 128 C322 96 310 72 276 62 L279 41" stroke="#ddd8c2" stroke-width="4" opacity=".8"/>
+            <path d="M66 62 C120 70 220 70 276 62" stroke="#ddd8c2" stroke-width="2" opacity=".35"/>
+            <!-- glare -->
+            <path d="M40 150 C35 220 35 300 40 362" stroke="#fff" stroke-width="7" opacity=".16"/>
+            <path d="M41 382 L42 404" stroke="#fff" stroke-width="7" opacity=".16"/>
+            <path d="M300 110 C306 130 306 150 304 160" stroke="#fff" stroke-width="4" opacity=".12"/>
+            <!-- crack -->
+            <path d="M322 196 l-14 12 l8 7 l-16 16 l5 4" stroke="#ddd8c2" stroke-width="2" opacity=".6"/>
+          </g>
+        </svg>
+        <div id="label"><s>PICKLES</s><div class="t">GORPUS FOOD</div><div class="c" id="labelCounts"></div></div>
+        <div id="overflow"></div>
+      </div>
+    </div>
+    <div id="hungerWrap"><span>HUNGER</span><div id="hungerBar" class="boil"><div id="hungerFill"></div></div></div>
+    <div id="timer">...</div>
+    <div id="cta">Comment on any <a href="#" id="channelLink">Feeding Gorpus</a> video and your comment lands in the jar.</div>
+  </section>
+
+  <section id="right">
+    <div class="chalk">
+      <div class="stats">
+        <div><b id="sLikes">0</b><span>likes</span></div>
+        <div><b id="sComments">0</b><span>comments</span></div>
+        <div><b id="sSubs">0</b><span>subs</span></div>
+      </div>
+    </div>
+    <div class="chalk">
+      <h2>Gorpus's stomach</h2>
+      <input id="search" placeholder="find your name..." autocomplete="off">
+      <ul class="log stomach" id="stomach" style="margin-top:10px"></ul>
+    </div>
+  </section>
+</div>
+
+<div id="hand">
+  <div id="handShadow"><svg viewBox="0 0 220 380" aria-hidden="true" class="boil">
+    <g stroke="#15180f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+      <!-- arm -->
+      <path d="M68 0 L154 0 L160 132 L58 132 Z" fill="#53633f"/>
+      <path d="M85 20 q6 30 -2 60 M132 35 q-5 25 3 55" stroke="#3f4c30" fill="none" stroke-width="3"/>
+      <!-- thumb -->
+      <path d="M170 140 Q206 160 212 205 Q214 238 196 262 L184 256 Q194 230 188 205 Q182 182 162 172 Z" fill="#5f6f4a"/>
+      <path d="M186 256 l14 6 l-8 18 Z" fill="#cfc4a0"/>
+      <!-- palm -->
+      <path d="M42 118 Q110 96 178 118 L184 218 Q110 244 36 218 Z" fill="#5f6f4a"/>
+      <g id="fingers">
+        <g fill="#5f6f4a">
+          <path d="M42 205 L44 268 Q38 290 44 312 L48 336 L64 336 L67 312 Q72 290 66 268 L68 210 Z"/>
+          <path d="M80 214 L80 282 Q74 304 80 330 L84 356 L100 356 L103 330 Q108 304 101 282 L104 216 Z"/>
+          <path d="M118 216 L119 280 Q113 302 119 328 L122 350 L138 350 L140 328 Q146 302 140 280 L144 214 Z"/>
+          <path d="M156 210 L156 262 Q151 280 156 300 L159 318 L173 318 L175 300 Q180 280 175 262 L180 205 Z"/>
+        </g>
+        <!-- knuckles -->
+        <g fill="#687a50">
+          <ellipse cx="55" cy="270" rx="15" ry="12"/><ellipse cx="91" cy="284" rx="15" ry="12"/>
+          <ellipse cx="130" cy="282" rx="15" ry="12"/><ellipse cx="166" cy="264" rx="14" ry="11"/>
+        </g>
+        <!-- claws -->
+        <g fill="#cfc4a0">
+          <path d="M48 334 L64 334 L58 360 Z"/><path d="M84 354 L100 354 L91 380 Z"/>
+          <path d="M122 348 L138 348 L132 374 Z"/><path d="M159 316 L173 316 L167 338 Z"/>
+        </g>
+        <g fill="#8a7b52" stroke="none">
+          <path d="M56 340 l3 8 l-6 -2 Z"/><path d="M90 362 l3 8 l-6 -2 Z"/><path d="M130 356 l3 8 l-6 -2 Z"/>
+        </g>
+        <!-- moss -->
+        <g fill="#7fa64a" stroke="none">
+          <circle cx="48" cy="264" r="5"/><circle cx="56" cy="261" r="4"/><circle cx="62" cy="266" r="3"/>
+          <circle cx="124" cy="277" r="4"/><circle cx="131" cy="274" r="5"/><circle cx="170" cy="258" r="4"/>
+        </g>
+        <!-- little mushroom -->
+        <g stroke="#232a1c" stroke-width="2">
+          <rect x="88" y="268" width="5" height="10" fill="#e9dfc2"/>
+          <path d="M81 270 Q90 256 100 270 Z" fill="#b9573c"/>
+          <circle cx="87" cy="266" r="1.6" fill="#f3e6c8" stroke="none"/><circle cx="93" cy="264" r="1.4" fill="#f3e6c8" stroke="none"/>
+        </g>
+      </g>
+      <!-- palm moss -->
+      <g fill="#7fa64a" stroke="none"><circle cx="70" cy="128" r="5"/><circle cx="78" cy="124" r="4"/><circle cx="150" cy="122" r="4"/></g>
+    </g>
+  </svg></div>
+  <div id="fist"></div>
+</div>
+<div id="chomp">CHOMP</div>
+<div id="pop" hidden><div></div></div>
+
+<div id="demo" hidden>
+  <div class="tag">demo mode (fake viewers)</div>
+  <button class="tape" data-add="comment">+ comment</button><button class="tape" data-add="like">+ like</button><button class="tape" data-add="sub">+ sub</button>
+  <button class="tape" data-add="viral">go viral</button><br><button class="tape" id="feedNow">feed now</button><button class="tape" id="emptyJar">empty jar</button><button class="tape" id="starve">starve him</button>
+</div>
+<button id="soundBtn" class="tape">sound: off</button>
+
+<script src="vendor/matter.min.js"></script>
+<script>
+/* ================= CONFIG ================= */
+const CONFIG = {
+  dataUrl: 'data.json',          // written by fetch-youtube.mjs
+  pollSeconds: 120,              // how often the page re-reads data.json
+  channelUrl: 'https://www.youtube.com/@FeedingGorpus',
+  maxInJar: 45,                  // most items physically in the jar at once; the rest wait "piled up"
+
+  // Feeding rules for the real site. Every visitor sees the same result.
+  real: {
+    slotMinutes: 30,       // Gorpus checks the jar at :00 and :30
+    feedAt: 8,             // eats once this many comments are in the jar...
+    maxWaitHours: 72,      // ...or once he's gone this long without eating
+    minWaitHours: 6,       // (but a lone comment always gets at least this long in the jar)
+    biteFraction: 0.25,    // eats this share of the jar
+    minBite: 3,
+    settleMinutes: 10,     // ignore comments newer than this at a check, so every visitor has them loaded
+  },
+  // Same rules, sped up for demo mode
+  demo: { slotSeconds: 5, feedAt: 8, maxWaitSeconds: 70, minWaitSeconds: 15, biteFraction: 0.25, minBite: 3 },
+};
+
+/* ================= helpers ================= */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rand = (a,b) => a + Math.random()*(b-a);
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+function clip(t,n){t=String(t).replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t}
+function timeStr(ms){
+  const d = new Date(ms), today = new Date().toDateString() === d.toDateString();
+  return today ? d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}) : d.toLocaleDateString([], {month:'short',day:'numeric'}) + ', ' + d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+}
+function dur(ms){
+  const s = Math.max(0, Math.round(ms/1000));
+  if (s >= 86400) return `${Math.floor(s/86400)}d ${Math.floor(s%86400/3600)}h`;
+  if (s >= 3600) return `${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`;
+  return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+}
+function el(tag, cls, kids){const e=document.createElement(tag);if(cls)e.className=cls;(kids||[]).forEach(k=>e.append(k));return e}
+
+/* ================= state ================= */
+const contents = $('#contents');
+let RULES;                // active feeding rules, in ms
+let items = [];           // everything in the jar, oldest first: {id,type,author,text,t,el,body,w,h}
+let stomach = [];         // eaten, newest first
+let totals = {likes:0, comments:0, subs:0};
+let feeding = false, mode = 'demo', nextSlot = 0, lastFedAt = Date.now();
+let soundOn = false, ac = null;
+$('#channelLink').href = CONFIG.channelUrl;
+
+function setRules(r, unit){
+  RULES = {
+    slot: (r.slotMinutes ?? r.slotSeconds/60) * 60000,
+    feedAt: r.feedAt,
+    maxWait: unit==='h' ? r.maxWaitHours*3600000 : r.maxWaitSeconds*1000,
+    minWait: unit==='h' ? r.minWaitHours*3600000 : r.minWaitSeconds*1000,
+    frac: r.biteFraction, minBite: r.minBite,
+    settle: (r.settleMinutes||0)*60000,
+  };
+}
+// What counts toward a feeding. In real mode only comments are the same for every visitor;
+// likes and anonymous subs are extras that get eaten along with them.
+const countable = it => it.type==='comment' || (mode==='demo' && it.type==='sub');
+// jarFood: countable items oldest first, f: the check time, last: when he last ate
+function shouldFeed(jarFood, f, last){
+  const n = jarFood.length;
+  if (n >= RULES.feedAt) return true;
+  return n > 0 && f - last >= RULES.maxWait && f - jarFood[0].t >= RULES.minWait;
+}
+const biteFor = n => Math.min(n, Math.max(RULES.minBite, Math.ceil(n*RULES.frac)));
+// how many of the oldest to eat. A starving feeding only takes things that have sat long enough.
+function biteCount(jarFood, f){
+  if (jarFood.length >= RULES.feedAt) return biteFor(jarFood.length);
+  const aged = jarFood.filter(i => f - i.t >= RULES.minWait).length;
+  return biteFor(aged);
+}
+
+/* ================= physics ================= */
+const {Engine, Bodies, Body, Composite, Constraint, Query, Vector, Sleeping} = Matter;
+const engine = Engine.create({enableSleeping:true, positionIterations:10, velocityIterations:8});
+let walls = [], claw = null, lastSpawn = 0;
+
+function buildWalls(){
+  const W = contents.clientWidth, H = contents.clientHeight, o = {isStatic:true, friction:.6, restitution:.1};
+  Composite.remove(engine.world, walls);
+  walls = [
+    Bodies.rectangle(W/2, H+30, W+400, 60, o),               // floor
+    Bodies.rectangle(-30, H/2-400, 60, H+1000, o),           // left glass
+    Bodies.rectangle(W+30, H/2-400, 60, H+1000, o),          // right glass
+    Bodies.rectangle(20, H, 70, 70, {...o, angle:Math.PI/4}),     // rounded bottom corners
+    Bodies.rectangle(W-20, H, 70, 70, {...o, angle:Math.PI/4}),
+  ];
+  Composite.add(engine.world, walls);
+  for (const it of items) if (it.body && (it.body.position.x < 0 || it.body.position.x > W))
+    Body.setPosition(it.body, {x: clamp(it.body.position.x, it.w/2, W-it.w/2), y: it.body.position.y});
+}
+
+function makeFoodEl(it){
+  let e;
+  if (it.type === 'comment'){
+    e = el('div','food slip',[el('b',null,['@'+it.author]), document.createTextNode(clip(it.text,60))]);
+  } else if (it.type === 'sub'){
+    e = el('div','food shroom',[el('i','cap'), el('i','stem')]);
+  } else {
+    e = el('div','food berry');
+  }
+  e.title = it.type==='comment' ? `@${it.author}: ${it.text}` : it.type==='sub' ? (it.author?`New sub: ${it.author}`:'A mystery sub (private subscription)') : 'A like';
+  return e;
+}
+
+// drop an item into the jar from above
+function spawn(it){
+  it.el = it.el || makeFoodEl(it);
+  contents.append(it.el);
+  it.w = it.el.offsetWidth; it.h = it.el.offsetHeight;
+  const W = contents.clientWidth;
+  const x = rand(it.w/2 + 6, W - it.w/2 - 6), y = -it.h - rand(10, 80);
+  if (it.type === 'comment'){
+    it.body = Bodies.rectangle(x, y, it.w, it.h, {chamfer:{radius:4}, friction:.7, frictionStatic:1, restitution:.12, density:.0016});
+  } else {
+    it.body = Bodies.circle(x, y, it.w/2, {friction:.3, restitution:it.type==='like'?.55:.35, density:it.type==='like'?.001:.0025});
+  }
+  Body.setAngle(it.body, rand(-.6,.6));
+  Body.setAngularVelocity(it.body, rand(-.15,.15));
+  Body.setVelocity(it.body, {x:rand(-2,2), y:rand(2,5)});
+  Composite.add(engine.world, it.body);
+  draw(it);
+}
+
+function unspawn(it){
+  if (it.body){ Composite.remove(engine.world, it.body); it.body = null; }
+}
+
+function draw(it){
+  const b = it.body;
+  it.el.style.transform = `translate(${b.position.x - it.w/2}px,${b.position.y - it.h/2}px) rotate(${b.angle}rad)`;
+}
+
+function bodyCount(){ let n=0; for (const it of items) if (it.body) n++; return n; }
+
+// shove everything around (chewing, rattling, the hand)
+function jostle(strength=1, from=null){
+  for (const it of items){
+    if (!it.body) continue;
+    const b = it.body; Sleeping.set(b, false);
+    let dir = {x:rand(-1,1), y:rand(-1.4,-.3)};
+    if (from){ const d = Vector.sub(b.position, from), len = Vector.magnitude(d); if (len > 110) continue; dir = Vector.mult(Vector.normalise(d), 1.6*(1-len/110)); dir.y -= .4; }
+    Body.applyForce(b, b.position, Vector.mult(dir, b.mass * .012 * strength));
+  }
+}
+
+let acc = 0, lastT = performance.now();
+function loop(now){
+  acc = Math.min(acc + (now - lastT), 50); lastT = now;
+  const step = 1000/60;
+  // keep the claw stuck to the hand's fingertips while it's in the jar
+  if (claw){
+    const fr = fist.getBoundingClientRect(), cr = contents.getBoundingClientRect();
+    Body.setPosition(claw, {x: fr.left - cr.left, y: fr.top - cr.top - 30}, true);
+  }
+  while (acc >= step){ Engine.update(engine, step); acc -= step; }
+  for (const it of items) if (it.body) draw(it);
+  // drop in waiting items one at a time
+  if (now - lastSpawn > 110 && bodyCount() < CONFIG.maxInJar){
+    const next = items.find(i => !i.body);
+    if (next){ spawn(next); lastSpawn = now; refresh(); }
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---- grab and poke ---- */
+let drag = null, tap = null;
+function localPt(e){ const r = contents.getBoundingClientRect(); return {x:e.clientX - r.left, y:e.clientY - r.top}; }
+contents.addEventListener('pointerdown', e => {
+  if (feeding) return;
+  const p = localPt(e);
+  const bodies = items.filter(i=>i.body).map(i=>i.body);
+  const hit = Query.point(bodies, p)[0];
+  hidePop();
+  if (hit){
+    tap = {x:e.clientX, y:e.clientY, t:Date.now(), item:items.find(i=>i.body===hit)};
+    Sleeping.set(hit, false);
+    drag = Constraint.create({pointA:p, bodyB:hit, pointB:Vector.rotate(Vector.sub(p, hit.position), -hit.angle), stiffness:.08, damping:.1, length:0});
+    Composite.add(engine.world, drag);
+    contents.setPointerCapture(e.pointerId);
+  } else {
+    jostle(1.2, p);  // tap the glass
+  }
+});
+contents.addEventListener('pointermove', e => { if (drag) drag.pointA = localPt(e); });
+const endDrag = () => { if (drag){ Composite.remove(engine.world, drag); drag = null; } };
+contents.addEventListener('pointerup', e => {
+  endDrag();
+  // a quick tap (not a drag) opens the little note
+  if (tap && Date.now() - tap.t < 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8) showPop(tap.item, e.clientX, e.clientY);
+  tap = null;
+});
+contents.addEventListener('pointercancel', endDrag);
+
+/* ---- the little note when you tap something ---- */
+const pop = $('#pop');
+function showPop(it, x, y){
+  if (!it) return;
+  const body = pop.firstElementChild; body.textContent = '';
+  if (it.type === 'comment'){
+    body.append(el('b',null,['@'+it.author]), el('p',null,[it.text]));
+  } else if (it.type === 'sub'){
+    body.append(it.author ? el('b',null,[it.author+' subscribed']) : el('b',null,['A mystery viewer subscribed']));
+    if (!it.author) body.append(el('p',null,['Their subscriptions are private, so even Gorpus doesn\'t know who.']));
+  } else {
+    body.append(el('b',null,['A like']), el('p',null,['YouTube never says who liked. Could have been anyone. Could have been you.']));
+  }
+  body.append(el('small',null,['Dropped in ' + timeStr(it.t)]));
+  pop.hidden = false;
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = clamp(x - w/2, 8, innerWidth - w - 8) + 'px';
+  pop.style.top = (y - h - 18 < 8 ? y + 18 : y - h - 18) + 'px';
+  pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show');
+}
+function hidePop(){ pop.hidden = true; }
+document.addEventListener('pointerdown', e => { if (!contents.contains(e.target) && !pop.contains(e.target)) hidePop(); });
+addEventListener('scroll', hidePop, {passive:true});
+
+/* ================= the jar contents ================= */
+function addItem(it, announce=true){
+  if (items.some(x=>x.id===it.id) || stomach.some(x=>x.id===it.id)) return;
+  items.push(it);
+  if (announce && it.type !== 'like') logArrival(it);
+  refresh();
+}
+
+function removeItem(it){
+  unspawn(it); it.el?.remove();
+  items = items.filter(x => x !== it);
+}
+
+function refresh(){
+  const waiting = items.filter(i=>!i.body).length;
+  $('#overflow').textContent = waiting ? `+${waiting.toLocaleString()} more piled up` : '';
+  updateLabel(); updateMood(); highlightJar();
+}
+
+function logArrival(it){
+  const li = el('li');
+  if (it.type==='comment') li.append(el('span','who',['@'+it.author]),' dropped a comment: ',el('span','q',['"'+clip(it.text,70)+'"']));
+  else if (it.author) li.append(el('span','who',[it.author]),' subscribed. Into the jar.');
+  else li.append('A ',el('span','who',['mystery viewer']),' subscribed. Gorpus will never know who.');
+  li.append(el('span','when',[timeStr(it.t)]));
+  $('#arrivals').prepend(li);
+  while ($('#arrivals').children.length > 30) $('#arrivals').lastChild.remove();
+}
+
+function logEaten(list, when){
+  const likes = list.filter(x=>x.type==='like').length;
+  for (const it of list.filter(x=>x.type!=='like')){
+    stomach.unshift({id:it.id, type:it.type, author:it.author, text:it.text, eatenAt:when});
+  }
+  if (likes) stomach.unshift({id:'likes'+when+Math.random(), type:'like', count:likes, eatenAt:when});
+  stomach = stomach.slice(0,1000);
+  renderStomach();
+}
+
+function query(){ return $('#search').value.trim().toLowerCase().replace(/^@/,''); }
+function renderStomach(){
+  const q = query(), ul = $('#stomach'); ul.textContent = '';
+  const list = (q ? stomach.filter(s => (s.author||'').toLowerCase().includes(q)) : stomach).slice(0,60);
+  if (q && !list.length) ul.append(el('li',null,[el('span','q',["Gorpus hasn't eaten anything from them yet."])]));
+  for (const s of list){
+    const li = el('li');
+    if (s.type==='comment') li.append('Ate ',el('span','who',['@'+s.author]),"'s comment ",el('span','q',['"'+clip(s.text,60)+'"']));
+    else if (s.type==='sub' && s.author) li.append('Ate ',el('span','who',[s.author]),"'s subscribe");
+    else if (s.type==='sub') li.append('Ate a ',el('span','who',['mystery sub']));
+    else li.append('Ate ',el('span','who',[s.count+' like'+(s.count>1?'s':'')]));
+    li.append(el('span','when',[timeStr(s.eatenAt)]));
+    ul.append(li);
+  }
+}
+function highlightJar(){
+  const q = query();
+  for (const it of items) it.el?.classList.toggle('mine', !!q && (it.author||'').toLowerCase().includes(q));
+}
+$('#search').addEventListener('input', () => { renderStomach(); highlightJar(); });
+
+function updateLabel(){
+  const c = {comment:0, like:0, sub:0}; items.forEach(i=>c[i.type]++);
+  $('#labelCounts').textContent = `${c.comment.toLocaleString()} comments · ${c.like} likes · ${c.sub} subs`;
+  $('#sLikes').textContent = totals.likes.toLocaleString();
+  $('#sComments').textContent = totals.comments.toLocaleString();
+  $('#sSubs').textContent = totals.subs.toLocaleString();
+}
+
+/* ================= hunger and mood ================= */
+const hunger = () => clamp((Date.now() - lastFedAt) / RULES.maxWait, 0, 1);
+function updateMood(){
+  if (!RULES) return;
+  const h = hunger(), fill = $('#hungerFill');
+  fill.style.width = (h*100).toFixed(1) + '%';
+  fill.style.color = h < .4 ? '#8fae4f' : h < .75 ? '#e0bf45' : '#ff5533';
+  if (feeding) return;
+  const mood = $('#mood'), eyes = $('#eyes'), food = items.filter(countable).length;
+  mood.classList.remove('angry'); eyes.classList.remove('angry','hungry');
+  const set = (t, cls) => { mood.textContent = t; if (cls==='angry'){ mood.classList.add('angry'); eyes.classList.add('angry'); } if (cls==='hungry') eyes.classList.add('hungry'); };
+  if (Date.now() - lastFedAt < RULES.maxWait*.08) set('Gorpus is full. *burp*');
+  else if (!food && h >= .4) set('THE JAR IS EMPTY. GORPUS IS ANGRY.', 'angry');
+  else if (h >= .75) set('GORPUS IS STARVING', 'angry');
+  else if (h >= .4) set('Gorpus is getting hungry', 'hungry');
+  else if (food >= RULES.feedAt) set('Gorpus is eyeing the jar', 'hungry');
+  else set('Gorpus is watching the jar');
+}
+
+// when he'll eat next, in words
+function updateTimer(){
+  if (!RULES) return;
+  const t = $('#timer'), now = Date.now();
+  if (feeding){ t.textContent = ''; return; }
+  const food = items.filter(countable), n = food.length;
+  if (n >= RULES.feedAt){ t.innerHTML = `The jar is full enough. Feeding in <b>${dur(nextSlot-now)}</b>`; return; }
+  if (!n){ t.textContent = 'Nothing to eat. Comment on a video to feed him.'; return; }
+  const ready = Math.max(lastFedAt + RULES.maxWait, food[0].t + RULES.minWait);
+  const due = Math.max(nextSlot, Math.ceil(ready / RULES.slot) * RULES.slot);
+  t.innerHTML = `He eats when the jar hits <b>${RULES.feedAt}</b> (${n}/${RULES.feedAt})<br>or in <b>${dur(due-now)}</b>, whichever comes first`;
+}
+setInterval(() => { updateTimer(); updateMood(); }, 500);
+
+// an angry Gorpus rattles the jar now and then
+setInterval(() => {
+  if (feeding || hunger() < .75) return;
+  const j = $('#jarWrap'); j.classList.remove('rattle'); void j.offsetWidth; j.classList.add('rattle');
+  jostle(1.6); growl(.8);
+}, 7000);
+
+/* ================= eyes follow the mouse ================= */
+addEventListener('pointermove', e => {
+  for (const p of document.querySelectorAll('.pupil')){
+    const r = p.parentElement.getBoundingClientRect();
+    const dx = e.clientX-(r.left+r.width/2), dy = e.clientY-(r.top+r.height/2);
+    const d = Math.hypot(dx,dy)||1;
+    p.style.transform = `translate(${dx/d*Math.min(14,d/20)}px,${dy/d*Math.min(5,d/40)}px)`;
+  }
+});
+
+/* ================= sound ================= */
+$('#soundBtn').onclick = () => {
+  soundOn = !soundOn; $('#soundBtn').textContent = 'sound: ' + (soundOn?'on':'off');
+  if (soundOn){ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); growl(.6); }
+};
+function noiseBurst(d, freq, gain){
+  const b = ac.createBuffer(1, ac.sampleRate*d, ac.sampleRate), c = b.getChannelData(0);
+  for (let i=0;i<c.length;i++) c[i] = (Math.random()*2-1)*Math.pow(1-i/c.length,2.5);
+  const s = ac.createBufferSource(); s.buffer = b;
+  const f = ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=freq;
+  const g = ac.createGain(); g.gain.value = gain;
+  s.connect(f); f.connect(g); g.connect(ac.destination); s.start();
+}
+function chomp(){
+  if (!soundOn || !ac) return;
+  noiseBurst(.16, rand(700,1100), .9);
+  setTimeout(()=>noiseBurst(.09, 2500, .35), 90);  // crunch
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(rand(120,160), ac.currentTime);
+  o.frequency.exponentialRampToValueAtTime(45, ac.currentTime+.13);
+  g.gain.setValueAtTime(.55, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime+.15);
+  o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+.16);
+}
+function growl(d=1.2){
+  if (!soundOn || !ac) return;
+  const o = ac.createOscillator(), l = ac.createOscillator(), lg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain();
+  o.type='sawtooth'; o.frequency.value = 55;
+  l.frequency.value = 9; lg.gain.value = 12; l.connect(lg); lg.connect(o.frequency);
+  f.type='lowpass'; f.frequency.value = 380;
+  g.gain.setValueAtTime(.001, ac.currentTime); g.gain.exponentialRampToValueAtTime(.35, ac.currentTime+.2);
+  g.gain.exponentialRampToValueAtTime(.001, ac.currentTime+d);
+  o.connect(f); f.connect(g); g.connect(ac.destination);
+  o.start(); l.start(); o.stop(ac.currentTime+d); l.stop(ac.currentTime+d);
+}
+
+/* ================= the hand ================= */
+const hand = $('#hand'), fist = $('#fist');
+const MAX_IN_FIST = 16;
+function handPos(y){ // y = where the claws should end up, in viewport px
+  const jr = $('#jar').getBoundingClientRect();
+  hand.style.left = (jr.left + jr.width/2 - 110) + 'px';
+  const hh = hand.offsetHeight;
+  hand.style.transform = y==null ? 'translateY(-120%)' : `translateY(${y - hh + 10}px)`;
+}
+function shake(){ const s=$('#stage'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); }
+function chompText(word){ const c=$('#chomp'); c.textContent=word; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
+function crumbs(n){
+  const jr = $('#jar').getBoundingClientRect();
+  for (let i=0;i<n;i++){
+    const c = el('div','crumb');
+    c.style.left = (jr.left + jr.width/2 + rand(-60,60))+'px';
+    c.style.top = rand(0,40)+'px';
+    c.style.setProperty('--dx', rand(-120,120)+'px');
+    c.style.background = pick(['#ece5cf','#ece5cf','#9bd14a','#c8322a']);
+    document.body.append(c); setTimeout(()=>c.remove(), 1400);
+  }
+}
+async function reachIn(){
+  handPos(null); await sleep(50);
+  const cr = contents.getBoundingClientRect();
+  claw = Bodies.rectangle(cr.width/2, -200, 150, 46, {isStatic:true, chamfer:{radius:18}, friction:.2});
+  Composite.add(engine.world, claw);
+  const jr = $('#jar').getBoundingClientRect();
+  handPos(jr.top + jr.height*.8); // pushes through the pile on the way down
+  await sleep(1100);
+}
+function pullClaw(){ if (claw){ Composite.remove(engine.world, claw); claw = null; } }
+
+// victims: what gets eaten. Picked by the feeding rules, so every visitor sees the same thing.
+async function feed(victims){
+  if (feeding) return;
+  feeding = true; endDrag(); hidePop();
+  const mood = $('#mood'), eyes = $('#eyes');
+  mood.classList.remove('angry'); eyes.classList.remove('angry'); eyes.classList.add('hungry');
+  updateTimer();
+
+  if (!victims.length){
+    mood.textContent = 'Gorpus reaches in...'; growl(1.4);
+    await reachIn();
+    hand.classList.add('closed'); await sleep(400);
+    mood.textContent = 'NOTHING?!'; shake(); jostle(2.5); chompText('GRRR'); growl(1.2); await sleep(700);
+    shake(); jostle(2.5); await sleep(400);
+    pullClaw(); hand.classList.remove('closed'); handPos(null); await sleep(1000);
+    feeding = false; updateMood(); return;
+  }
+
+  const named = victims.filter(countable).length;
+  mood.textContent = 'Gorpus reaches in...'; growl(1);
+  await reachIn();
+
+  // grab: the ones he can fit in his fist fly up into it, the rest just vanish into the handful
+  const inFist = victims.filter(v => v.body).slice(0, MAX_IN_FIST);
+  const fr = fist.getBoundingClientRect(), cr = contents.getBoundingClientRect();
+  for (const it of victims){
+    if (!inFist.includes(it)){ removeItem(it); continue; }
+    const b = it.body;
+    unspawn(it);
+    it.el.style.transition = 'none';
+    fist.append(it.el);
+    it.el.style.transform = `rotate(${b.angle}rad)`;
+    it.el.style.left = (cr.left + b.position.x - it.w/2 - fr.left)+'px';
+    it.el.style.top = (cr.top + b.position.y - it.h/2 - fr.top)+'px';
+    it.el.classList.remove('mine');
+    void it.el.offsetWidth; it.el.style.transition = '';
+  }
+  hand.classList.add('closed');
+  inFist.forEach((it,i) => {
+    it.el.style.left = (-it.w/2 + rand(-30,30))+'px';
+    it.el.style.top = (-40 + rand(-30,10) - i*2)+'px';
+    it.el.style.transform = `rotate(${rand(-.8,.8)}rad)`;
+  });
+  items = items.filter(x => !victims.includes(x));
+  await sleep(450);
+  pullClaw(); // the rest of the pile tumbles into the gap
+
+  mood.textContent = named > MAX_IN_FIST ? `Gorpus shoveled down ${named.toLocaleString()} ${mode==='real'?'comments':'things'}` : 'Gorpus is eating';
+  handPos(null); await sleep(1000);
+
+  const bites = Math.min(named > MAX_IN_FIST ? 10 : 6, 2 + Math.ceil(victims.length/2));
+  for (let i=0;i<bites;i++){
+    chomp(); shake(); jostle(1.3); crumbs(named > MAX_IN_FIST ? 16 : 8);
+    chompText(pick(['CHOMP','CRUNCH','MUNCH','GULP','NOM','SKRONCH']));
+    await sleep(rand(260,420));
+  }
+  inFist.forEach(v => v.el.remove());
+  logEaten(victims, Date.now());
+  hand.classList.remove('closed');
+  await sleep(300);
+  feeding = false; eyes.classList.remove('hungry'); refresh(); updateTimer();
+}
+
+// every slot, check the rules
+function tick(){
+  if (feeding || Date.now() < nextSlot) return;
+  const f = nextSlot; nextSlot += RULES.slot;
+  const food = items.filter(i => countable(i) && i.t < f - RULES.settle);
+  if (!shouldFeed(food, f, lastFedAt)) return;
+  const n = biteCount(food, f);
+  const extras = items.filter(i => !countable(i)).slice(0, Math.min(12, Math.ceil(n*1.5)));
+  lastFedAt = f;
+  feed([...food.slice(0, n), ...extras]);
+}
+
+/* ================= REAL MODE (data.json from YouTube) =================
+   Each comment carries firstSeen (when our fetch script first saw it).
+   Gorpus checks the jar at fixed clock times and follows the same rules
+   for every visitor, so everyone sees the same comments eaten at the
+   same time. simulate() replays all past checks to work out what's
+   already been eaten. */
+function simulate(food, upTo){
+  const S = RULES.slot, sorted = [...food].sort((a,b)=>a.t-b.t);
+  const eaten = []; let jar = [], i = 0;
+  if (!sorted.length) return {jar, eaten, last: upTo - RULES.maxWait*.3};
+  let last = sorted[0].t;
+  for (let f = Math.ceil(sorted[0].t/S)*S; f <= upTo; f += S){
+    while (i < sorted.length && sorted[i].t < f - RULES.settle) jar.push(sorted[i++]);
+    if (shouldFeed(jar, f, last)){
+      jar.splice(0, biteCount(jar, f)).forEach(b => eaten.push({...b, eatenAt:f}));
+      last = f;
+    }
+  }
+  while (i < sorted.length && sorted[i].t <= upTo) jar.push(sorted[i++]);
+  return {jar, eaten, last};
+}
+
+let realFood = [];
+function toFood(d){
+  return (d.comments||[]).map(c => ({id:c.id, type:'comment', author:(c.author||'someone').replace(/^@/,''), text:c.text||'', t:Date.parse(c.firstSeen||c.publishedAt)}));
+}
+async function loadData(){
+  const r = await fetch(CONFIG.dataUrl + '?v=' + Date.now(), {cache:'no-store'});
+  if (!r.ok) throw new Error('no data');
+  return r.json();
+}
+function syncTotals(d, isFirst){
+  const likesBefore = totals.likes, subsBefore = totals.subs;
+  totals = {likes:d.likes||0, comments:d.commentCount ?? (d.comments||[]).length, subs:d.subscribers||0};
+  if (!isFirst){
+    // YouTube won't say who liked or (usually) who subscribed, so new ones show up as anonymous orbs and gems
+    for (let k=0;k<Math.min(12,totals.likes-likesBefore);k++) addItem({id:'like'+Date.now()+k, type:'like', t:Date.now()});
+    for (let k=0;k<Math.min(6,totals.subs-subsBefore);k++) addItem({id:'sub'+Date.now()+k, type:'sub', t:Date.now()});
+  }
+}
+async function startReal(d){
+  mode = 'real'; setRules(CONFIG.real, 'h');
+  syncTotals(d, true);
+  realFood = toFood(d);
+  const now = Date.now();
+  const {jar, eaten, last} = simulate(realFood, now);
+  lastFedAt = last;
+  stomach = eaten.reverse().slice(0,1000);
+  renderStomach();
+  jar.forEach(it => addItem(it, false));
+  jar.slice(-12).forEach(logArrival);
+  for (let k=0;k<Math.min(10,Math.ceil(totals.likes/20));k++) addItem({id:'like-seed'+k, type:'like', t:now});
+  nextSlot = Math.ceil(now/RULES.slot)*RULES.slot;
+  setInterval(tick, 1000);
+  setInterval(async () => {
+    try{
+      const d2 = await loadData(); syncTotals(d2, false);
+      const known = new Set(realFood.map(f=>f.id)); realFood = toFood(d2);
+      const live = new Set(realFood.map(f=>f.id));
+      for (const f of realFood) if (!known.has(f.id)) addItem(f);
+      // removed by the blocked list? take it out of the jar
+      if (!feeding) for (const it of [...items]) if (it.type==='comment' && !live.has(it.id)) removeItem(it);
+      refresh();
+    }catch(e){}
+  }, CONFIG.pollSeconds*1000);
+}
+
+/* ================= DEMO MODE (fake data) ================= */
+const NAMES = ['moss_enjoyer','CaveDweller99','sir_snacks','definitelyNotGorpus','bigjar_energy','kev_fan_club','wellwisher','NightCrawlerTV','grub.hub','ratking_jr','pebble','LukewarmTakes','spelunkbunk','frogpilled','the_real_nate_fan','JarOfDirt'];
+const LINES = ['first','gorpus please let them out','nate\'s laugh at 12:40 is unhinged','I would also eat this comment','free andrew','is the jar ok','feeding gorpus every day until they get a window','this is my offering','KEVIN','what is the moss on his knuckles','gorpus if you read this I love your crown','how do they have wifi in a cave','day 3 of commenting so gorpus eats me','the controller crown goes hard','please eat this one specifically','that boss fight was a crime','10/10 would be thrown down a well','gorpus is a good boy actually'];
+let demoId = 0, demoRate = 1;
+function demoAdd(type, announce=true){
+  const it = {id:'d'+(demoId++), type, t:Date.now()};
+  if (type==='comment'){ it.author = pick(NAMES); it.text = pick(LINES); totals.comments++; }
+  if (type==='sub'){ if (Math.random()<.6) it.author = pick(NAMES); totals.subs++; }
+  if (type==='like') totals.likes++;
+  addItem(it, announce);
+}
+function startDemo(){
+  mode = 'demo'; setRules(CONFIG.demo, 's');
+  $('#demo').hidden = false;
+  totals = {likes:1204, comments:311, subs:87};
+  for (let i=0;i<5;i++) demoAdd(pick(['comment','comment','like','like','sub']));
+  lastFedAt = Date.now() - 20000;
+  const now = Date.now();
+  [['frogpilled','first'],['pebble','is the jar ok'],['wellwisher','free andrew']].forEach(([a,t],i)=>stomach.push({id:'old'+i,type:'comment',author:a,text:t,eatenAt:now-(i+1)*60000*7}));
+  stomach.push({id:'oldl',type:'like',count:9,eatenAt:now-60000*30});
+  renderStomach();
+  // a quiet little channel: something every 4-12 seconds
+  (function trickle(){ setTimeout(()=>{ if(!feeding) demoAdd(pick(['comment','comment','like','like','like','sub'])); trickle(); }, rand(4000,12000)/demoRate); })();
+  nextSlot = Math.ceil(Date.now()/RULES.slot)*RULES.slot;
+  setInterval(tick, 250);
+  document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+    if (b.dataset.add !== 'viral') return demoAdd(b.dataset.add);
+    for (let i=0;i<300;i++) demoAdd(pick(['comment','comment','comment','like','sub']), i>=288);
+  });
+  $('#feedNow').onclick = () => {
+    const food = items.filter(countable), n = food.length ? biteFor(food.length) : 0;
+    lastFedAt = Date.now();
+    feed([...food.slice(0,n), ...items.filter(i=>!countable(i)).slice(0, Math.min(12, Math.ceil(n*1.5)))]);
+  };
+  $('#emptyJar').onclick = () => { [...items].forEach(removeItem); refresh(); };
+  $('#starve').onclick = () => { lastFedAt = Date.now() - RULES.maxWait*.9; refresh(); };
+}
+
+/* ================= line boil ================= */
+let boilFrame = 0;
+setInterval(() => { document.documentElement.dataset.boil = boilFrame = (boilFrame + 1) % 3; }, 140);
+
+/* ================= start ================= */
+addEventListener('resize', buildWalls);
+(async () => {
+  await document.fonts.ready;
+  buildWalls();
+  requestAnimationFrame(loop);
+  const forceDemo = new URLSearchParams(location.search).has('demo');
+  if (!forceDemo){
+    try { startReal(await loadData()); return; } catch(e){}
+  }
+  startDemo();
+})();
+</script>
+</body>
+</html>

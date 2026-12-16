@@ -1,0 +1,21 @@
+# Stuff that never goes in Gorpus's jar.
+#
+# Swearing is allowed. Common slurs are already blocked by a built-in list
+# in fetch-youtube.mjs, so you don't need to add those here. This file is
+# for anything extra you want gone.
+# The fetch script reads this every run, so anything added here disappears
+# from the site within about 15 minutes (it also gets pulled out of the jar
+# for anyone who already has the page open).
+#
+# One rule per line:
+#   word: something      hides any comment containing that word (ignores caps
+#                        and number swaps like 1 for i)
+#   user: SomeName       hides everything from that commenter
+#   comment: Ugxabc123   hides one specific comment (the ID is in data.json)
+#
+# Lines starting with # are ignored.
+#
+# Tip: in YouTube Studio > Settings > Community, leave "Blocked words" for
+# slurs only (not swears), and set comment holding to the normal level, not
+# strict. Anything YouTube holds for review never reaches the jar.
+
