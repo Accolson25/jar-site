@@ -90,8 +90,15 @@ const ch = (await yt('channels', { part: 'statistics,contentDetails', id: CHANNE
 const uploads = ch.contentDetails.relatedPlaylists.uploads;
 
 // newest videos
-const pl = await yt('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: 50 });
-const videoIds = pl.items.map(i => i.contentDetails.videoId);
+// (a brand-new channel with no uploads has no playlist yet, and YouTube answers 404)
+let videoIds = [];
+try {
+  const pl = await yt('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: 50 });
+  videoIds = pl.items.map(i => i.contentDetails.videoId);
+} catch (e) {
+  if (!e.message.startsWith('playlistItems: 404')) throw e;
+  console.log('no videos yet');
+}
 
 // likes across those videos
 let likes = 0;
