@@ -74,7 +74,7 @@ h1 span:nth-child(2){transform:rotate(2deg) translateX(14px)}
   background:rgba(222,210,168,.93);color:var(--ink);font-family:'Permanent Marker',cursive;
   clip-path:polygon(1% 8%,4% 0,9% 6%,15% 1%,100% 4%,97% 30%,100% 55%,98% 100%,60% 96%,8% 100%,3% 92%,0 70%,3% 50%,0 28%);
   box-shadow:0 2px 6px rgba(0,0,0,.4)}
-#label s{display:block;font-size:13px;color:#6b6450;text-decoration-thickness:3px;text-decoration-color:#25231b;line-height:1}
+#label s{display:block;font-size:13px;color:#6b6450;text-decoration-thickness:3px;text-decoration-color:#25231b;line-height:1.15}
 #label .t{font-size:22px;line-height:1.1}
 #label .c{font-family:'Shantell Sans';font-size:12px;line-height:1.2;color:#4a4536}
 #overflow{position:absolute;top:172px;left:0;right:0;text-align:center;font-size:15px;color:var(--glow);z-index:6;pointer-events:none;text-shadow:1px 1px 0 #000}
@@ -151,10 +151,6 @@ h1 span:nth-child(2){transform:rotate(2deg) translateX(14px)}
 #fist .food{transition:left .35s, top .35s, transform .35s}
 .crumb{position:fixed;z-index:19;width:7px;height:6px;border-radius:30% 60% 40% 50%;background:var(--paper);pointer-events:none;animation:fall 1.3s ease-in forwards}
 @keyframes fall{to{transform:translate(var(--dx),70vh) rotate(260deg);opacity:0}}
-#chomp{position:fixed;left:50%;top:110px;transform:translateX(-50%);font-family:'Cabin Sketch';font-weight:700;font-size:78px;color:var(--chalk);z-index:21;pointer-events:none;
-  text-shadow:3px 4px 0 #000;opacity:0}
-#chomp.go{animation:chompPop .35s ease-out}
-@keyframes chompPop{0%{opacity:0;transform:translateX(-50%) scale(.4)}40%{opacity:1;transform:translateX(-50%) scale(1.15) rotate(-5deg)}100%{opacity:0;transform:translateX(-50%) scale(1)}}
 
 /* ---------- the note you get from tapping something in the jar ---------- */
 #pop{position:fixed;z-index:35;width:240px;filter:drop-shadow(3px 6px 6px rgba(0,0,0,.6));pointer-events:none}
@@ -176,9 +172,17 @@ h1 span:nth-child(2){transform:rotate(2deg) translateX(14px)}
 #soundBtn{position:fixed;right:16px;bottom:16px;z-index:30}
 
 @media (max-width:1050px){
-  #stage{grid-template-columns:1fr;justify-items:center;padding-top:90px}
-  #left,#right{width:min(400px,100%)}
-  #left{order:0}#center{order:1}#right{order:2}
+  #stage{grid-template-columns:1fr;justify-items:center;padding-top:80px;gap:22px}
+  /* phone order: small title, then the jar, then "just dropped in", then the stomach */
+  #left{display:contents}
+  .title{order:0;text-align:center}
+  #center{order:1}
+  .pinned{order:2;width:min(400px,100%)}
+  #right{order:3;width:min(400px,100%)}
+  h1{font-size:46px;transform:rotate(-2deg);transform-origin:center}
+  h1 br{display:none}
+  h1 span:nth-child(2){transform:rotate(2deg) translateX(4px)}
+  .sub{font-size:15px;margin:8px auto 0}
   #demo{position:static;margin-bottom:60px}
 }
 </style>
@@ -206,8 +210,8 @@ h1 span:nth-child(2){transform:rotate(2deg) translateX(14px)}
 <div id="stage">
 
   <section id="left">
-    <div>
-      <h1 class="boil"><span>Feed</span><br><span>Gorpus</span></h1>
+    <div class="title">
+      <h1 class="boil"><span>Feed</span> <br><span>Gorpus</span></h1>
       <div class="sub">Likes, comments and subs go in the jar. Gorpus eats them. Please keep him fed. We are begging you.</div>
     </div>
     <div class="pinned">
@@ -245,7 +249,7 @@ h1 span:nth-child(2){transform:rotate(2deg) translateX(14px)}
             <path d="M322 196 l-14 12 l8 7 l-16 16 l5 4" stroke="#ddd8c2" stroke-width="2" opacity=".6"/>
           </g>
         </svg>
-        <div id="label"><s>PICKLES</s><div class="t">GORPUS FOOD</div><div class="c" id="labelCounts"></div></div>
+        <div id="label"><s id="oldLabel">BOWSER'S SPRIXIE JAR</s><div class="t">GORPUS FOOD</div><div class="c" id="labelCounts"></div></div>
         <div id="overflow"></div>
       </div>
     </div>
@@ -319,7 +323,6 @@ h1 span:nth-child(2){transform:rotate(2deg) translateX(14px)}
   </svg></div>
   <div id="fist"></div>
 </div>
-<div id="chomp">CHOMP</div>
 <div id="pop" hidden><div></div></div>
 
 <div id="demo" hidden>
@@ -339,17 +342,23 @@ const CONFIG = {
   maxInJar: 45,                  // most items physically in the jar at once; the rest wait "piled up"
 
   // Feeding rules for the real site. Every visitor sees the same result.
+  // The fuller the jar, the sooner he eats:
+  //   8 things in the jar -> waits 2 hours after his last meal
+  //   16 -> 1 hour, 48 -> 20 minutes, 200+ -> every 5 minutes
+  //   fewer than 8 -> he waits up to 3 days, then eats what's been sitting there
   real: {
-    slotMinutes: 30,       // Gorpus checks the jar at :00 and :30
-    feedAt: 8,             // eats once this many comments are in the jar...
-    maxWaitHours: 72,      // ...or once he's gone this long without eating
+    slotMinutes: 5,        // how often he checks the jar
+    feedAt: 8,             // a "meal" is this many comments + subs
+    appetiteHours: 2,      // wait between meals when the jar has exactly feedAt things
+    minGapMinutes: 5,      // fastest he'll ever eat again
+    maxWaitHours: 72,      // with less than a meal in the jar, he still eats after this long
     minWaitHours: 6,       // (but a lone comment always gets at least this long in the jar)
     biteFraction: 0.25,    // eats this share of the jar
     minBite: 3,
-    settleMinutes: 10,     // ignore comments newer than this at a check, so every visitor has them loaded
+    settleMinutes: 10,     // ignore things newer than this at a check, so every visitor has them loaded
   },
   // Same rules, sped up for demo mode
-  demo: { slotSeconds: 5, feedAt: 8, maxWaitSeconds: 70, minWaitSeconds: 15, biteFraction: 0.25, minBite: 3 },
+  demo: { slotSeconds: 2, feedAt: 8, appetiteSeconds: 40, minGapSeconds: 6, maxWaitSeconds: 90, minWaitSeconds: 15, biteFraction: 0.25, minBite: 3 },
 };
 
 /* ================= helpers ================= */
@@ -386,20 +395,27 @@ function setRules(r, unit){
     slot: (r.slotMinutes ?? r.slotSeconds/60) * 60000,
     feedAt: r.feedAt,
     maxWait: unit==='h' ? r.maxWaitHours*3600000 : r.maxWaitSeconds*1000,
+    appetite: unit==='h' ? r.appetiteHours*3600000 : r.appetiteSeconds*1000,
+    minGap: unit==='h' ? r.minGapMinutes*60000 : r.minGapSeconds*1000,
     minWait: unit==='h' ? r.minWaitHours*3600000 : r.minWaitSeconds*1000,
     frac: r.biteFraction, minBite: r.minBite,
     settle: (r.settleMinutes||0)*60000,
   };
 }
-// What counts toward a feeding. In real mode only comments are the same for every visitor;
-// likes and anonymous subs are extras that get eaten along with them.
-const countable = it => it.type==='comment' || (mode==='demo' && it.type==='sub');
+// What counts toward a meal: comments and subs. Likes get eaten along with them as side dishes.
+const countable = it => it.type==='comment' || it.type==='sub';
+// how long he waits after a meal, given how much is in the jar
+function gapFor(n){
+  if (n < RULES.feedAt) return RULES.maxWait;
+  return clamp(RULES.appetite * RULES.feedAt / n, RULES.minGap, RULES.appetite);
+}
 // jarFood: countable items oldest first, f: the check time, last: when he last ate
 function shouldFeed(jarFood, f, last){
   const n = jarFood.length;
-  if (n >= RULES.feedAt) return true;
-  return n > 0 && f - last >= RULES.maxWait && f - jarFood[0].t >= RULES.minWait;
+  if (!n || f - last < gapFor(n)) return false;
+  return n >= RULES.feedAt || f - jarFood[0].t >= RULES.minWait;
 }
+const extrasFor = n => Math.min(12, Math.ceil(n*1.5));   // likes eaten along with a meal
 const biteFor = n => Math.min(n, Math.max(RULES.minBite, Math.ceil(n*RULES.frac)));
 // how many of the oldest to eat. A starving feeding only takes things that have sat long enough.
 function biteCount(jarFood, f){
@@ -409,9 +425,10 @@ function biteCount(jarFood, f){
 }
 
 /* ================= physics ================= */
-const {Engine, Bodies, Body, Composite, Constraint, Query, Vector, Sleeping} = Matter;
+const {Engine, Bodies, Body, Composite, Constraint, Query, Vector, Sleeping, Events} = Matter;
 const engine = Engine.create({enableSleeping:true, positionIterations:10, velocityIterations:8});
-let walls = [], claw = null, lastSpawn = 0;
+let walls = [], claw = null, lastSpawn = 0, quiet = false;
+const bodyItem = new Map();   // physics body id -> the item it belongs to
 
 function buildWalls(){
   const W = contents.clientWidth, H = contents.clientHeight, o = {isStatic:true, friction:.6, restitution:.1};
@@ -442,31 +459,70 @@ function makeFoodEl(it){
 }
 
 // drop an item into the jar from above
+// When the jar gets crowded (going viral), new stuff comes in smaller so more fits.
+// 30 or fewer things: full size. 60: about 80%. 120: about 65%. Never below 55%.
+function crowdScale(){
+  const n = items.length;
+  return n <= 30 ? 1 : clamp(1 - 0.18*Math.log2(n/30), 0.55, 1);
+}
+// smaller things means more of them fit physically
+const jarCapacity = () => Math.round(CONFIG.maxInJar / crowdScale()**2);
+// how high the settled pile reaches (0 = top of the jar's inside); stop filling once it's near the rim
+// On page load, drop everything in and run the physics ahead invisibly,
+// so the jar already looks like it's been sitting there full.
+function prefill(){
+  quiet = true;
+  for (let batch = 0; batch < 25; batch++){
+    let added = 0;
+    while (added < 8 && bodyCount() < jarCapacity()){
+      const next = items.find(i => !i.body);
+      if (!next) break;
+      spawn(next); added++;
+    }
+    if (!added) break;
+    for (let k = 0; k < 100; k++) Engine.update(engine, 1000/60);
+    if (pileTop() < 70) break;
+  }
+  for (let k = 0; k < 90; k++) Engine.update(engine, 1000/60);
+  for (const it of items) if (it.body) draw(it);
+  lastSpawn = performance.now();
+  quiet = false;
+  refresh();
+}
+function pileTop(){
+  let top = Infinity;
+  for (const it of items) if (it.body && it.body.speed < 1.5 && it.body.position.y > 0) top = Math.min(top, it.body.bounds.min.y);
+  return top;
+}
+
 function spawn(it){
   it.el = it.el || makeFoodEl(it);
   contents.append(it.el);
   it.w = it.el.offsetWidth; it.h = it.el.offsetHeight;
+  it.s = crowdScale();
+  const sw = it.w*it.s, sh = it.h*it.s;
   const W = contents.clientWidth;
-  const x = rand(it.w/2 + 6, W - it.w/2 - 6), y = -it.h - rand(10, 80);
+  const x = rand(sw/2 + 6, W - sw/2 - 6), y = -sh - rand(10, 80);
   if (it.type === 'comment'){
-    it.body = Bodies.rectangle(x, y, it.w, it.h, {chamfer:{radius:4}, friction:.7, frictionStatic:1, restitution:.12, density:.0016});
+    it.body = Bodies.rectangle(x, y, sw, sh, {chamfer:{radius:4*it.s}, friction:.7, frictionStatic:1, restitution:.12, density:.0016});
   } else {
-    it.body = Bodies.circle(x, y, it.w/2, {friction:.3, restitution:it.type==='like'?.55:.35, density:it.type==='like'?.001:.0025});
+    it.body = Bodies.circle(x, y, sw/2, {friction:.3, restitution:it.type==='like'?.55:.35, density:it.type==='like'?.001:.0025});
   }
   Body.setAngle(it.body, rand(-.6,.6));
   Body.setAngularVelocity(it.body, rand(-.15,.15));
   Body.setVelocity(it.body, {x:rand(-2,2), y:rand(2,5)});
   Composite.add(engine.world, it.body);
+  bodyItem.set(it.body.id, it);
   draw(it);
 }
 
 function unspawn(it){
-  if (it.body){ Composite.remove(engine.world, it.body); it.body = null; }
+  if (it.body){ bodyItem.delete(it.body.id); Composite.remove(engine.world, it.body); it.body = null; }
 }
 
 function draw(it){
   const b = it.body;
-  it.el.style.transform = `translate(${b.position.x - it.w/2}px,${b.position.y - it.h/2}px) rotate(${b.angle}rad)`;
+  it.el.style.transform = `translate(${b.position.x - it.w/2}px,${b.position.y - it.h/2}px) rotate(${b.angle}rad) scale(${it.s})`;
 }
 
 function bodyCount(){ let n=0; for (const it of items) if (it.body) n++; return n; }
@@ -494,7 +550,7 @@ function loop(now){
   while (acc >= step){ Engine.update(engine, step); acc -= step; }
   for (const it of items) if (it.body) draw(it);
   // drop in waiting items one at a time
-  if (now - lastSpawn > 110 && bodyCount() < CONFIG.maxInJar){
+  if (now - lastSpawn > 110 && bodyCount() < jarCapacity() && pileTop() > 70){
     const next = items.find(i => !i.body);
     if (next){ spawn(next); lastSpawn = now; refresh(); }
   }
@@ -623,7 +679,8 @@ function updateLabel(){
 }
 
 /* ================= hunger and mood ================= */
-const hunger = () => clamp((Date.now() - lastFedAt) / RULES.maxWait, 0, 1);
+// the hunger bar fills up as his next meal gets closer (faster when the jar is fuller)
+const hunger = () => clamp((Date.now() - lastFedAt) / gapFor(items.filter(countable).length), 0, 1);
 function updateMood(){
   if (!RULES) return;
   const h = hunger(), fill = $('#hungerFill');
@@ -633,8 +690,9 @@ function updateMood(){
   const mood = $('#mood'), eyes = $('#eyes'), food = items.filter(countable).length;
   mood.classList.remove('angry'); eyes.classList.remove('angry','hungry');
   const set = (t, cls) => { mood.textContent = t; if (cls==='angry'){ mood.classList.add('angry'); eyes.classList.add('angry'); } if (cls==='hungry') eyes.classList.add('hungry'); };
-  if (Date.now() - lastFedAt < RULES.maxWait*.08) set('Gorpus is full. *burp*');
+  if (Date.now() - lastFedAt < Math.min(RULES.minGap*2, gapFor(food)*.1)) set('Gorpus is full. *burp*');
   else if (!food && h >= .4) set('THE JAR IS EMPTY. GORPUS IS ANGRY.', 'angry');
+  else if (food >= RULES.feedAt && h >= .75) set('Gorpus is reaching for the jar...', 'hungry');
   else if (h >= .75) set('GORPUS IS STARVING', 'angry');
   else if (h >= .4) set('Gorpus is getting hungry', 'hungry');
   else if (food >= RULES.feedAt) set('Gorpus is eyeing the jar', 'hungry');
@@ -646,18 +704,19 @@ function updateTimer(){
   if (!RULES) return;
   const t = $('#timer'), now = Date.now();
   if (feeding){ t.textContent = ''; return; }
-  const food = items.filter(countable), n = food.length;
-  if (n >= RULES.feedAt){ t.innerHTML = `The jar is full enough. Feeding in <b>${dur(nextSlot-now)}</b>`; return; }
+  const food = items.filter(countable).sort((a,b)=>a.t-b.t), n = food.length;
   if (!n){ t.textContent = 'Nothing to eat. Comment on a video to feed him.'; return; }
-  const ready = Math.max(lastFedAt + RULES.maxWait, food[0].t + RULES.minWait);
+  let ready = lastFedAt + gapFor(n);
+  if (n < RULES.feedAt) ready = Math.max(ready, food[0].t + RULES.minWait);
   const due = Math.max(nextSlot, Math.ceil(ready / RULES.slot) * RULES.slot);
-  t.innerHTML = `He eats when the jar hits <b>${RULES.feedAt}</b> (${n}/${RULES.feedAt})<br>or in <b>${dur(due-now)}</b>, whichever comes first`;
+  if (n >= RULES.feedAt) t.innerHTML = `Next feeding in <b>${dur(due-now)}</b><br>(sooner if more comments pile in)`;
+  else t.innerHTML = `${n}/${RULES.feedAt} for a full meal. He eats when it's full,<br>or in <b>${dur(due-now)}</b> if nobody feeds him`;
 }
 setInterval(() => { updateTimer(); updateMood(); }, 500);
 
 // an angry Gorpus rattles the jar now and then
 setInterval(() => {
-  if (feeding || hunger() < .75) return;
+  if (feeding || hunger() < .75 || items.filter(countable).length >= RULES.feedAt) return;
   const j = $('#jarWrap'); j.classList.remove('rattle'); void j.offsetWidth; j.classList.add('rattle');
   jostle(1.6); growl(.8);
 }, 7000);
@@ -685,15 +744,85 @@ function noiseBurst(d, freq, gain){
   const g = ac.createGain(); g.gain.value = gain;
   s.connect(f); f.connect(g); g.connect(ac.destination); s.start();
 }
+// ---- little sounds when things bump around in the jar ----
+// all lo-fi like the chomp: paper rustles for comments, soft thuds for berries and mushrooms, a tink on the glass
+function crush(d, sr, khz, steps){
+  const hold = Math.max(1, Math.round(sr/(khz*1000))); let held = 0;
+  for (let i = 0; i < d.length; i++){ if (i % hold === 0) held = Math.round(clamp(d[i],-1,1)*steps)/steps; d[i] = held; }
+}
+function makeSfx(kind){
+  const sr = ac.sampleRate, len = Math.floor(sr*(kind==='rustle' ? .11 : kind==='thud' ? .07 : .14));
+  const buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  let prev = 0, crackle = 1, phase = 0;
+  for (let i = 0; i < len; i++){
+    const t = i/sr, p = i/len;
+    if (kind === 'rustle'){
+      if (i % 40 === 0) crackle = Math.random() < .35 ? 1 : .2;         // crinkly bursts
+      const n = Math.random()*2-1, hp = n - prev; prev = n;              // keep it bright and papery
+      d[i] = hp * crackle * Math.pow(1-p, 1.5) * .7;
+    } else if (kind === 'thud'){
+      phase += 2*Math.PI*(150 - 700*t)/sr;
+      d[i] = (Math.sin(phase)*.9 + (Math.random()*2-1)*.15) * Math.pow(1-p, 2.5);
+    } else { // glass tink
+      d[i] = (Math.sin(2*Math.PI*2700*t)*.6 + Math.sin(2*Math.PI*4100*t)*.3) * Math.exp(-t*38);
+    }
+  }
+  crush(d, sr, kind==='tink' ? 11 : 8, kind==='tink' ? 10 : 7);
+  return buf;
+}
+const sfx = {};
+let lastSfx = 0;
+function playSfx(kind, strength){
+  if (!soundOn || !ac || quiet) return;
+  const now = performance.now();
+  if (now - lastSfx < 45) return;   // don't turn a big pile-up into noise
+  lastSfx = now;
+  if (!sfx[kind]) sfx[kind] = [0,1,2].map(() => makeSfx(kind));
+  const s = ac.createBufferSource(), g = ac.createGain();
+  s.buffer = pick(sfx[kind]); s.playbackRate.value = rand(.85, 1.2);
+  g.gain.value = clamp(strength/9, .05, 1) * (kind==='rustle' ? .45 : kind==='thud' ? .5 : .22);
+  s.connect(g); g.connect(ac.destination); s.start();
+}
+Events.on(engine, 'collisionStart', e => {
+  if (!soundOn || quiet) return;
+  for (const pair of e.pairs){
+    const a = pair.bodyA, b = pair.bodyB;
+    const speed = Vector.magnitude(Vector.sub(a.velocity, b.velocity));
+    if (speed < 1.2) continue;
+    const ia = bodyItem.get(a.id), ib = bodyItem.get(b.id);
+    const it = ia || ib;
+    if (!it) continue;
+    if (!ia || !ib){ if (speed > 2.5 && pair.bodyA !== claw && pair.bodyB !== claw) playSfx(it.type==='comment' ? 'rustle' : 'tink', speed); else if (speed > 2.5) playSfx('rustle', speed); }
+    else playSfx(ia.type==='comment' || ib.type==='comment' ? 'rustle' : 'thud', speed);
+    break;
+  }
+});
+
+// One big crunchy chomp, bit-crushed so it sounds like an old game.
+// Built once: noise crunch + a dropping thud, then sample-and-hold (low sample rate) and few volume steps (low bit depth).
+let chompBuf = null;
+function makeChomp(){
+  const sr = ac.sampleRate, len = Math.floor(sr*.34), buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  const hold = Math.round(sr/5500), steps = 6;   // ~5.5 kHz, about 3-bit
+  let phase = 0, held = 0;
+  for (let i = 0; i < len; i++){
+    const t = i/sr;
+    const env = Math.min(1, t/.004) * Math.pow(Math.max(0, 1 - t/.34), 2.2);
+    const crack = t < .05 ? (Math.random()*2-1) * (1 - t/.05) * .6 : 0;        // the initial bite
+    phase += 2*Math.PI*(170 - 380*t)/sr;                                       // thud that drops in pitch
+    const x = ((Math.random()*2-1)*.55 + Math.sin(phase)*.75) * env + crack;
+    if (i % hold === 0) held = Math.round(clamp(x, -1, 1)*steps)/steps;
+    d[i] = held;
+  }
+  return buf;
+}
 function chomp(){
   if (!soundOn || !ac) return;
-  noiseBurst(.16, rand(700,1100), .9);
-  setTimeout(()=>noiseBurst(.09, 2500, .35), 90);  // crunch
-  const o = ac.createOscillator(), g = ac.createGain();
-  o.frequency.setValueAtTime(rand(120,160), ac.currentTime);
-  o.frequency.exponentialRampToValueAtTime(45, ac.currentTime+.13);
-  g.gain.setValueAtTime(.55, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime+.15);
-  o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+.16);
+  chompBuf = chompBuf || makeChomp();
+  const s = ac.createBufferSource(), g = ac.createGain();
+  s.buffer = chompBuf; s.playbackRate.value = rand(.92, 1.06);
+  g.gain.value = .7;
+  s.connect(g); g.connect(ac.destination); s.start();
 }
 function growl(d=1.2){
   if (!soundOn || !ac) return;
@@ -717,7 +846,6 @@ function handPos(y){ // y = where the claws should end up, in viewport px
   hand.style.transform = y==null ? 'translateY(-120%)' : `translateY(${y - hh + 10}px)`;
 }
 function shake(){ const s=$('#stage'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); }
-function chompText(word){ const c=$('#chomp'); c.textContent=word; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
 function crumbs(n){
   const jr = $('#jar').getBoundingClientRect();
   for (let i=0;i<n;i++){
@@ -752,7 +880,7 @@ async function feed(victims){
     mood.textContent = 'Gorpus reaches in...'; growl(1.4);
     await reachIn();
     hand.classList.add('closed'); await sleep(400);
-    mood.textContent = 'NOTHING?!'; shake(); jostle(2.5); chompText('GRRR'); growl(1.2); await sleep(700);
+    mood.textContent = 'NOTHING?!'; shake(); jostle(2.5); growl(1.2); await sleep(700);
     shake(); jostle(2.5); await sleep(400);
     pullClaw(); hand.classList.remove('closed'); handPos(null); await sleep(1000);
     feeding = false; updateMood(); return;
@@ -771,7 +899,7 @@ async function feed(victims){
     unspawn(it);
     it.el.style.transition = 'none';
     fist.append(it.el);
-    it.el.style.transform = `rotate(${b.angle}rad)`;
+    it.el.style.transform = `rotate(${b.angle}rad) scale(${it.s})`;
     it.el.style.left = (cr.left + b.position.x - it.w/2 - fr.left)+'px';
     it.el.style.top = (cr.top + b.position.y - it.h/2 - fr.top)+'px';
     it.el.classList.remove('mine');
@@ -781,7 +909,7 @@ async function feed(victims){
   inFist.forEach((it,i) => {
     it.el.style.left = (-it.w/2 + rand(-30,30))+'px';
     it.el.style.top = (-40 + rand(-30,10) - i*2)+'px';
-    it.el.style.transform = `rotate(${rand(-.8,.8)}rad)`;
+    it.el.style.transform = `rotate(${rand(-.8,.8)}rad) scale(${it.s})`;
   });
   items = items.filter(x => !victims.includes(x));
   await sleep(450);
@@ -790,11 +918,11 @@ async function feed(victims){
   mood.textContent = named > MAX_IN_FIST ? `Gorpus shoveled down ${named.toLocaleString()} ${mode==='real'?'comments':'things'}` : 'Gorpus is eating';
   handPos(null); await sleep(1000);
 
-  const bites = Math.min(named > MAX_IN_FIST ? 10 : 6, 2 + Math.ceil(victims.length/2));
-  for (let i=0;i<bites;i++){
-    chomp(); shake(); jostle(1.3); crumbs(named > MAX_IN_FIST ? 16 : 8);
-    chompText(pick(['CHOMP','CRUNCH','MUNCH','GULP','NOM','SKRONCH']));
-    await sleep(rand(260,420));
+  // a couple of crunchy chomps
+  const chomps = named > MAX_IN_FIST ? 3 : 2;
+  for (let i = 0; i < chomps; i++){
+    chomp(); shake(); jostle(1.4); crumbs(named > MAX_IN_FIST ? 18 : 10);
+    await sleep(i < chomps-1 ? rand(380,470) : 500);
   }
   inFist.forEach(v => v.el.remove());
   logEaten(victims, Date.now());
@@ -807,12 +935,12 @@ async function feed(victims){
 function tick(){
   if (feeding || Date.now() < nextSlot) return;
   const f = nextSlot; nextSlot += RULES.slot;
-  const food = items.filter(i => countable(i) && i.t < f - RULES.settle);
+  const ready = items.filter(i => i.t < f - RULES.settle).sort((a,b)=>a.t-b.t);
+  const food = ready.filter(countable), likes = ready.filter(i => !countable(i));
   if (!shouldFeed(food, f, lastFedAt)) return;
   const n = biteCount(food, f);
-  const extras = items.filter(i => !countable(i)).slice(0, Math.min(12, Math.ceil(n*1.5)));
   lastFedAt = f;
-  feed([...food.slice(0, n), ...extras]);
+  feed([...food.slice(0, n), ...likes.slice(0, extrasFor(n))]);
 }
 
 /* ================= REAL MODE (data.json from YouTube) =================
@@ -823,55 +951,64 @@ function tick(){
    already been eaten. */
 function simulate(food, upTo){
   const S = RULES.slot, sorted = [...food].sort((a,b)=>a.t-b.t);
-  const eaten = []; let jar = [], i = 0;
+  const eaten = []; let jar = [], likes = [], i = 0;
   if (!sorted.length) return {jar, eaten, last: upTo - RULES.maxWait*.3};
+  const take = x => (countable(x) ? jar : likes).push(x);
   let last = sorted[0].t;
   for (let f = Math.ceil(sorted[0].t/S)*S; f <= upTo; f += S){
-    while (i < sorted.length && sorted[i].t < f - RULES.settle) jar.push(sorted[i++]);
+    while (i < sorted.length && sorted[i].t < f - RULES.settle) take(sorted[i++]);
     if (shouldFeed(jar, f, last)){
-      jar.splice(0, biteCount(jar, f)).forEach(b => eaten.push({...b, eatenAt:f}));
+      const n = biteCount(jar, f);
+      [...jar.splice(0, n), ...likes.splice(0, extrasFor(n))].forEach(b => eaten.push({...b, eatenAt:f}));
       last = f;
     }
   }
-  while (i < sorted.length && sorted[i].t <= upTo) jar.push(sorted[i++]);
-  return {jar, eaten, last};
+  while (i < sorted.length && sorted[i].t <= upTo) take(sorted[i++]);
+  return {jar: [...jar, ...likes].sort((a,b)=>a.t-b.t), eaten, last};
 }
 
 let realFood = [];
+// comments, plus every new like and sub (recorded by the fetch script with the time it saw them)
 function toFood(d){
-  return (d.comments||[]).map(c => ({id:c.id, type:'comment', author:(c.author||'someone').replace(/^@/,''), text:c.text||'', t:Date.parse(c.firstSeen||c.publishedAt)}));
+  const comments = (d.comments||[]).map(c => ({id:c.id, type:'comment', author:(c.author||'someone').replace(/^@/,''), text:c.text||'', t:Date.parse(c.firstSeen||c.publishedAt)}));
+  const events = (d.events||[]).filter(e => e.type==='like' || e.type==='sub').map(e => ({id:e.id, type:e.type, t:Date.parse(e.firstSeen)}));
+  return [...comments, ...events];
 }
 async function loadData(){
   const r = await fetch(CONFIG.dataUrl + '?v=' + Date.now(), {cache:'no-store'});
   if (!r.ok) throw new Error('no data');
   return r.json();
 }
-function syncTotals(d, isFirst){
-  const likesBefore = totals.likes, subsBefore = totals.subs;
+function syncTotals(d){
   totals = {likes:d.likes||0, comments:d.commentCount ?? (d.comments||[]).length, subs:d.subscribers||0};
-  if (!isFirst){
-    // YouTube won't say who liked or (usually) who subscribed, so new ones show up as anonymous orbs and gems
-    for (let k=0;k<Math.min(12,totals.likes-likesBefore);k++) addItem({id:'like'+Date.now()+k, type:'like', t:Date.now()});
-    for (let k=0;k<Math.min(6,totals.subs-subsBefore);k++) addItem({id:'sub'+Date.now()+k, type:'sub', t:Date.now()});
+}
+// the simulation lists every like separately; the stomach shows them grouped per meal
+function groupLikes(eaten){
+  const out = [];
+  for (const e of eaten){
+    const prev = out[out.length-1];
+    if (e.type === 'like' && prev && prev.type === 'like' && prev.eatenAt === e.eatenAt) prev.count++;
+    else out.push(e.type === 'like' ? {id:'likes'+e.eatenAt, type:'like', count:1, eatenAt:e.eatenAt} : e);
   }
+  return out;
 }
 async function startReal(d){
   mode = 'real'; setRules(CONFIG.real, 'h');
-  syncTotals(d, true);
+  syncTotals(d);
   realFood = toFood(d);
   const now = Date.now();
   const {jar, eaten, last} = simulate(realFood, now);
   lastFedAt = last;
-  stomach = eaten.reverse().slice(0,1000);
+  stomach = groupLikes(eaten).reverse().slice(0,1000);
   renderStomach();
   jar.forEach(it => addItem(it, false));
-  jar.slice(-12).forEach(logArrival);
-  for (let k=0;k<Math.min(10,Math.ceil(totals.likes/20));k++) addItem({id:'like-seed'+k, type:'like', t:now});
+  jar.filter(i => i.type !== 'like').slice(-12).forEach(logArrival);
+  prefill();
   nextSlot = Math.ceil(now/RULES.slot)*RULES.slot;
   setInterval(tick, 1000);
   setInterval(async () => {
     try{
-      const d2 = await loadData(); syncTotals(d2, false);
+      const d2 = await loadData(); syncTotals(d2);
       const known = new Set(realFood.map(f=>f.id)); realFood = toFood(d2);
       const live = new Set(realFood.map(f=>f.id));
       for (const f of realFood) if (!known.has(f.id)) addItem(f);
@@ -905,6 +1042,7 @@ function startDemo(){
   renderStomach();
   // a quiet little channel: something every 4-12 seconds
   (function trickle(){ setTimeout(()=>{ if(!feeding) demoAdd(pick(['comment','comment','like','like','like','sub'])); trickle(); }, rand(4000,12000)/demoRate); })();
+  prefill();
   nextSlot = Math.ceil(Date.now()/RULES.slot)*RULES.slot;
   setInterval(tick, 250);
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
@@ -912,13 +1050,24 @@ function startDemo(){
     for (let i=0;i<300;i++) demoAdd(pick(['comment','comment','comment','like','sub']), i>=288);
   });
   $('#feedNow').onclick = () => {
-    const food = items.filter(countable), n = food.length ? biteFor(food.length) : 0;
+    const sorted = [...items].sort((a,b)=>a.t-b.t), food = sorted.filter(countable), n = food.length ? biteFor(food.length) : 0;
     lastFedAt = Date.now();
-    feed([...food.slice(0,n), ...items.filter(i=>!countable(i)).slice(0, Math.min(12, Math.ceil(n*1.5)))]);
+    feed([...food.slice(0,n), ...sorted.filter(i=>!countable(i)).slice(0, extrasFor(n))]);
   };
   $('#emptyJar').onclick = () => { [...items].forEach(removeItem); refresh(); };
   $('#starve').onclick = () => { lastFedAt = Date.now() - RULES.maxWait*.9; refresh(); };
 }
+
+/* ================= what the jar used to be ================= */
+// crossed out on the label; a random one each visit
+const OLD_LABELS = [
+  "BOWSER'S SPRIXIE JAR",
+  "MY LITTLE PONY STUFF. DO NOT ASK",
+  "PROPERTY OF KEVIN",
+  "NATE'S BABY TEETH",
+  "ANDREW'S TAXES",
+];
+$('#oldLabel').textContent = pick(OLD_LABELS);
 
 /* ================= line boil ================= */
 let boilFrame = 0;

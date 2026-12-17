@@ -20,24 +20,23 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## When Gorpus eats
 
-Gorpus checks the jar every 30 minutes (at :00 and :30). He eats if:
+He checks the jar every 5 minutes. How often he actually eats depends on how full the jar is. A "meal" is 8 comments and subs (likes are side dishes that get eaten along with them).
 
-- there are **8 or more comments** in the jar, or
-- he hasn't eaten in **3 days**. In that case he only eats comments that have been sitting there at least 6 hours, so nobody's comment disappears right after they post it.
-
-Each feeding he eats **a quarter of the jar** (at least 3). Likes and subs get eaten along with the comments.
-
-| Channel size | What happens |
+| In the jar | He eats again after |
 | --- | --- |
-| Tiny | He eats every few days. Each feeding is an event. |
-| Medium | Once or twice a day. |
-| Viral | Every 30 minutes, huge handfuls ("Gorpus shoveled down 214 comments"). |
+| Fewer than 8 | 3 days (and only things that have sat at least 6 hours, so nobody's comment vanishes right after posting) |
+| 8 | 2 hours |
+| 16 | 1 hour |
+| 48 | 20 minutes |
+| 200+ | 5 minutes (the fastest he goes) |
 
-The jar physically holds about 45 things at once. Anything past that shows as "+N more piled up" and drops in as space opens up.
+Each feeding he eats **a quarter of the jar** (at least 3), plus some likes. A busy channel gets frequent big feedings ("Gorpus shoveled down 214 comments"); a quiet one gets a meal every few days.
 
-**Hunger meter:** fills up over 3 days since his last meal. Green, then yellow ("getting hungry"), then red ("STARVING"). When he's starving his eyes go red and he rattles the jar every few seconds.
+**Hunger bar:** fills up as his next meal gets closer, so a fuller jar fills it faster. When it's full he eats. If the jar doesn't have a full meal and he's been waiting a long time, he gets angry and rattles the jar.
 
-Since all of this only depends on the data and the clock, **every visitor sees the same comments get eaten at the same time**, with no server or database.
+**Crowded jar:** when lots of stuff is waiting, new things come in smaller (down to 55% size) so more fits. The jar fills to the rim; the rest wait as "+N more piled up" and drop in as he eats.
+
+**Everyone sees the same jar.** Comments, likes, and subs all carry the time the fetch script first saw them, and feedings follow fixed rules on a fixed clock. Every visitor (and every reload) gets the same contents, the same stomach list, and the same feeding times. Only the exact positions in the pile differ, since visitors can shove things around.
 
 All of these numbers are in the `CONFIG` block at the top of the script in `index.html`.
 
@@ -52,8 +51,8 @@ Swearing is allowed. Three layers keep out the rest:
 ## What the YouTube API can and can't give us
 
 - **Comments:** yes, with the commenter's name. These are the main food.
-- **Likes:** count only. YouTube never says who liked. New likes show up as red cave berries.
-- **Subscribers:** count only (rounded once you pass 1,000). New subs show up as glowing mushrooms, labeled as mystery subs.
+- **Likes:** count only. YouTube never says who liked. The fetch script records each new like with a timestamp, and they show up as red cave berries.
+- **Subscribers:** count only (rounded once you pass 1,000). Recorded the same way as likes; they show up as glowing mushrooms, labeled as mystery subs.
 
 The fetch script uses about 20 of the free 10,000 daily API units per run, about 2,000 a day.
 

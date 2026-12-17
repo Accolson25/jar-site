@@ -140,12 +140,26 @@ const comments = all.filter(allowed)
   .sort((a, b) => Date.parse(b.firstSeen) - Date.parse(a.firstSeen))
   .slice(0, KEEP_COMMENTS);
 
+const subscribers = Number(ch.statistics.subscriberCount || 0);
+
+// YouTube only gives totals for likes and subs, so record each new one as an event with the time we
+// first saw it. The page drops these into the jar like comments, so everyone sees the same berries
+// and mushrooms. (Capped per run so a viral spike doesn't make the file huge.)
+const events = [...(old.events || [])];
+if (old.likes != null) {
+  const stamp = Date.now();
+  const add = (type, n, cap) => { for (let k = 0; k < Math.min(n, cap); k++) events.push({ id: `${type}-${stamp}-${k}`, type, firstSeen: now }); };
+  add('like', likes - old.likes, 40);
+  add('sub', subscribers - (old.subscribers || 0), 20);
+}
+
 const data = {
   updated: now,
-  subscribers: Number(ch.statistics.subscriberCount || 0),
+  subscribers,
   likes,
   commentCount: comments.length,
   comments,
+  events: events.slice(-3000),
 };
 // don't rewrite the file (and make a commit) when nothing changed
 const same = ({ updated, ...rest }) => JSON.stringify(rest);
